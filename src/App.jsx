@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import SpeedGauge from './components/SpeedGauge';
 import SpeedSparkline from './components/SpeedSparkline';
+import ServerSecurityStrip from './components/ServerSecurityStrip';
 import MetricCards from './components/MetricCards';
 import QualityBreakdown from './components/QualityBreakdown';
 import HistoryPanel from './components/HistoryPanel';
@@ -516,6 +517,9 @@ export default function App() {
               })}
             </div>
           </div>
+
+          {/* Server & Connection Security Status Strip */}
+          <ServerSecurityStrip theme={activeTheme} />
 
           {/* Summary Cards */}
           <MetricCards

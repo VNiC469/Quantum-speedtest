@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeQualityBreakdown } from '../utils/qualityScore';
+import { getConnectionInfo } from '../utils/connectionInfo';
 import { formatMs, formatSpeed } from '../utils/format';
 import { COOL_GRADIENTS } from '../utils/themes';
 
@@ -35,7 +36,17 @@ function XLogo({ className = 'h-4 w-4' }) {
   );
 }
 
-export function buildShareText({ downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, url }) {
+export function buildShareText({
+  downloadMbps,
+  uploadMbps,
+  pingMs,
+  jitterMs,
+  unit,
+  items,
+  url,
+  serverName = 'Public CDN (Cloudflare)',
+  securityLabel = 'Secure (HTTPS)',
+}) {
   const factorLines = items
     .map((item) => `• ${item.title}: ${item.tier.label} — ${item.smoothly}`)
     .join('\n');
@@ -50,6 +61,9 @@ export function buildShareText({ downloadMbps, uploadMbps, pingMs, jitterMs, uni
     '',
     'Connection Quality:',
     factorLines,
+    '',
+    `🖥️ Server: ${serverName}`,
+    `🔒 Security: ${securityLabel}`,
   ];
 
   if (url) {
@@ -105,6 +119,8 @@ export default function QualityBreakdown({
     [downloadMbps, uploadMbps, pingMs, jitterMs]
   );
 
+  const connectionInfo = useMemo(() => getConnectionInfo(), []);
+
   const shareText = useMemo(
     () =>
       buildShareText({
@@ -115,8 +131,10 @@ export default function QualityBreakdown({
         unit,
         items,
         url: typeof window !== 'undefined' ? window.location.href : '',
+        serverName: connectionInfo.serverName,
+        securityLabel: connectionInfo.securityLabel,
       }),
-    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items]
+    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, connectionInfo]
   );
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
