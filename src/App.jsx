@@ -15,6 +15,8 @@ import SpeedSparkline from './components/SpeedSparkline';
 import MetricCards from './components/MetricCards';
 import QualityBreakdown from './components/QualityBreakdown';
 import HistoryPanel from './components/HistoryPanel';
+import FaqSection from './components/FaqSection';
+import InfoModal from './components/InfoModal';
 import { COOL_GRADIENTS } from './utils/themes';
 import {
   CDN_CONFIG,
@@ -68,6 +70,9 @@ export default function App() {
   // Rotating cool-color gradient theme (cycles automatically on every new test start)
   const [themeIndex, setThemeIndex] = useState(0);
   const activeTheme = COOL_GRADIENTS[themeIndex];
+
+  // Footer info modal ('about' | 'contact' | 'privacy' | null)
+  const [activeModal, setActiveModal] = useState(null);
 
   const abortRef = useRef(null);
   const isRunning = phase === 'download' || phase === 'ping' || phase === 'upload';
@@ -555,32 +560,72 @@ export default function App() {
             unit={unit}
             onClear={handleClearHistory}
           />
+
+          {/* Internet Speed Guide & FAQ */}
+          <FaqSection theme={activeTheme} />
         </main>
 
-        {/* Footer Branding & Accuracy Notes */}
-        <footer className="mt-auto flex flex-col sm:flex-row items-center justify-between gap-2 pt-3 pb-4 text-[11px] text-slate-500 border-t border-slate-800/60">
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-            <span
-              className="font-bold tracking-[0.12em] uppercase bg-clip-text text-transparent"
-              style={{
-                backgroundImage: `linear-gradient(90deg, ${activeTheme.primary}, ${activeTheme.secondary})`,
-              }}
-            >
-              Quantum
-            </span>
-            <span className="text-slate-700">·</span>
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/80" />
-            <span>
-              Frontend-only · Direct Cloudflare CDN streams · Uncompressible random uploads
+        {/* Footer Branding, Legal Links & Accuracy Notes */}
+        <footer className="mt-auto flex flex-col gap-3 pt-4 pb-5 text-[11px] text-slate-500 border-t border-slate-800/60">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span
+                className="font-bold tracking-[0.12em] uppercase bg-clip-text text-transparent"
+                style={{
+                  backgroundImage: `linear-gradient(90deg, ${activeTheme.primary}, ${activeTheme.secondary})`,
+                }}
+              >
+                Quantum
+              </span>
+              <span className="text-slate-700">·</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/80" />
+              <span>
+                Frontend-only · Direct Cloudflare CDN streams · Uncompressible random uploads
+              </span>
+            </div>
+
+            <nav aria-label="Footer links" className="flex items-center gap-4 text-slate-400">
+              <button
+                type="button"
+                onClick={() => setActiveModal('about')}
+                className="transition hover:text-white"
+              >
+                About
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal('contact')}
+                className="transition hover:text-white"
+              >
+                Contact
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal('privacy')}
+                className="transition hover:text-white"
+              >
+                Privacy Policy
+              </button>
+            </nav>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-1 text-[10.5px] text-slate-500">
+            <span>© {new Date().getFullYear()} Quantum. Free internet speed test.</span>
+            <span className="font-mono text-slate-500">
+              {isRunning && liveBytes > 0
+                ? `Active transfer: ${formatBytes(liveBytes)}`
+                : 'History stored locally in browser'}
             </span>
           </div>
-          <span className="font-mono text-slate-500">
-            {isRunning && liveBytes > 0
-              ? `Active transfer: ${formatBytes(liveBytes)}`
-              : 'History stored locally in browser'}
-          </span>
         </footer>
       </div>
+
+      {/* Footer Info Modals (About, Contact, Privacy Policy) */}
+      <InfoModal
+        activeModal={activeModal}
+        onClose={() => setActiveModal(null)}
+        theme={activeTheme}
+      />
     </div>
   );
 }
