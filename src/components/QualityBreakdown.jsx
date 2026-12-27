@@ -47,28 +47,33 @@ export function buildShareText({
   serverName = 'Public CDN (Cloudflare)',
   securityLabel = 'Secure (HTTPS)',
 }) {
+  const divider = '━━━━━━━━━━━━━━━━━━━━';
   const factorLines = items
     .map((item) => `• ${item.title}: ${item.tier.label} — ${item.smoothly}`)
     .join('\n');
 
   const lines = [
-    '⚡ Quantum Speed Test Result',
-    '',
+    divider,
+    '⚡ Quantum — Internet Speed Test',
+  ];
+
+  if (url) {
+    lines.push(`🌐 ${url}`);
+  }
+
+  lines.push(
+    divider,
     `↓ Download: ${formatSpeed(downloadMbps, unit)} ${unit}`,
     `↑ Upload: ${formatSpeed(uploadMbps, unit)} ${unit}`,
     `⏱ Ping: ${formatMs(pingMs)} ms`,
     `〰 Jitter: ${formatMs(jitterMs)} ms`,
-    '',
-    'Connection Quality:',
-    factorLines,
-    '',
     `🖥️ Server: ${serverName}`,
     `🔒 Security: ${securityLabel}`,
-  ];
-
-  if (url) {
-    lines.push('', `Test your speed: ${url}`);
-  }
+    divider,
+    'Connection Quality:',
+    factorLines,
+    divider
+  );
 
   return lines.join('\n');
 }
