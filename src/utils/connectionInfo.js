@@ -1,18 +1,35 @@
 // Shared server catalog, regional auto-selection, ISP detection, and security info
 // used across the header selector, ServerSecurityStrip, HistoryPanel, and Share Info Card.
 
-export const ISP_SERVERS = [
-  { id: 'cloudflare', label: 'Cloudflare CDN — Global Edge', short: 'Cloudflare CDN', region: 'Global Edge' },
-  { id: 'jio-ahmedabad', label: 'Reliance Jio — Ahmedabad', short: 'Jio Ahmedabad', region: 'Gujarat, IN' },
-  { id: 'jio-mumbai', label: 'Reliance Jio — Mumbai', short: 'Jio Mumbai', region: 'Mumbai, IN' },
-  { id: 'airtel-mumbai', label: 'Bharti Airtel — Mumbai', short: 'Airtel Mumbai', region: 'Maharashtra, IN' },
-  { id: 'airtel-delhi', label: 'Bharti Airtel — New Delhi', short: 'Airtel Delhi', region: 'Delhi NCR, IN' },
-  { id: 'vi-pune', label: 'Vodafone Idea (Vi) — Pune', short: 'Vi Pune', region: 'Pune, IN' },
-  { id: 'act-bengaluru', label: 'ACT Fibernet — Bengaluru', short: 'ACT Bengaluru', region: 'Karnataka, IN' },
-  { id: 'act-hyderabad', label: 'ACT Fibernet — Hyderabad', short: 'ACT Hyderabad', region: 'Telangana, IN' },
-  { id: 'bsnl-delhi', label: 'BSNL Broadband — New Delhi', short: 'BSNL Delhi', region: 'New Delhi, IN' },
-  { id: 'local', label: 'Local Server (Express)', short: 'Local Express', region: 'localhost / LAN' },
+export const SERVER_GROUPS = [
+  {
+    id: 'edge',
+    label: 'Local & Global Edge Servers',
+    servers: [
+      { id: 'local', label: 'Local Server (Express)', short: 'Local Express', region: 'localhost / LAN' },
+      { id: 'cloudflare', label: 'Cloudflare CDN — Global Edge', short: 'Cloudflare CDN', region: 'Global Edge' },
+      { id: 'fastly', label: 'Fastly Edge — Nearest PoP', short: 'Fastly Edge', region: 'Nearest PoP' },
+      { id: 'gcp-mumbai', label: 'Google Cloud CDN — Mumbai', short: 'GCP Mumbai', region: 'Mumbai, IN' },
+    ],
+  },
+  {
+    id: 'isp',
+    label: 'Company-Owned ISP Servers (India)',
+    servers: [
+      { id: 'jio-ahmedabad', label: 'Reliance Jio — Ahmedabad', short: 'Jio Ahmedabad', region: 'Gujarat, IN' },
+      { id: 'jio-mumbai', label: 'Reliance Jio — Mumbai', short: 'Jio Mumbai', region: 'Mumbai, IN' },
+      { id: 'airtel-mumbai', label: 'Bharti Airtel — Mumbai', short: 'Airtel Mumbai', region: 'Maharashtra, IN' },
+      { id: 'airtel-delhi', label: 'Bharti Airtel — New Delhi', short: 'Airtel Delhi', region: 'Delhi NCR, IN' },
+      { id: 'vi-pune', label: 'Vodafone Idea (Vi) — Pune', short: 'Vi Pune', region: 'Pune, IN' },
+      { id: 'act-bengaluru', label: 'ACT Fibernet — Bengaluru', short: 'ACT Bengaluru', region: 'Karnataka, IN' },
+      { id: 'act-hyderabad', label: 'ACT Fibernet — Hyderabad', short: 'ACT Hyderabad', region: 'Telangana, IN' },
+      { id: 'bsnl-delhi', label: 'BSNL Broadband — New Delhi', short: 'BSNL Delhi', region: 'New Delhi, IN' },
+      { id: 'tata-mumbai', label: 'Tata Play Fiber — Mumbai', short: 'Tata Play Mumbai', region: 'Mumbai, IN' },
+    ],
+  },
 ];
+
+export const ISP_SERVERS = SERVER_GROUPS.flatMap((g) => g.servers);
 
 export function formatServerWithMode(label, mode) {
   if (!label) return 'Cloudflare CDN — Global Edge (Auto)';
@@ -36,6 +53,7 @@ export function pickBestServerForRegion({ city, region, isp } = {}) {
     return getServerById('vi-pune');
   }
   if (/(maharashtra|mumbai|thane|navi mumbai|nagpur|nashik)/.test(hay)) {
+    if (ispLower.includes('tata')) return getServerById('tata-mumbai');
     return ispLower.includes('jio')
       ? getServerById('jio-mumbai')
       : getServerById('airtel-mumbai');

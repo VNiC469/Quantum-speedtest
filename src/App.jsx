@@ -41,7 +41,7 @@ import {
   runUploadTest,
 } from './utils/speedTest';
 import {
-  ISP_SERVERS,
+  SERVER_GROUPS,
   detectUserIsp,
   formatServerWithMode,
   getServerById,
@@ -554,52 +554,66 @@ export default function App() {
                       borderColor: `${activeTheme.primary}40`,
                       boxShadow: `0 18px 40px rgba(0,0,0,0.65), 0 0 22px ${activeTheme.glowSecondary}`,
                     }}
-                    className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-[290px] max-h-[340px] overflow-y-auto rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
+                    className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-[300px] max-h-[380px] overflow-y-auto rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
                   >
-                    {ISP_SERVERS.map((srv) => {
-                      const isSelected = srv.id === activeServer.id;
-                      const isAutoMatch = isAutoSelected && isSelected;
-                      return (
-                        <li key={srv.id} role="option" aria-selected={isSelected}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setManualServerId(srv.id);
-                              setServerMode('manual');
-                              setServerMenuOpen(false);
-                            }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[11.5px] transition ${
-                              isSelected
-                                ? 'bg-slate-800/90 font-semibold text-white'
-                                : 'text-slate-300 hover:bg-slate-800/55 hover:text-white'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate">{srv.label}</span>
-                                {isAutoMatch && (
-                                  <span className="shrink-0 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-1.5 py-[1px] text-[9px] font-semibold text-cyan-300">
-                                    Auto
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] font-normal text-slate-500">
-                                {srv.id === 'local'
-                                  ? 'Requires local Express /api server'
-                                  : srv.region}
-                              </div>
-                            </div>
-                            {isSelected && (
-                              <Check
-                                className="h-3.5 w-3.5 shrink-0"
-                                style={{ color: activeTheme.primary }}
-                              />
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                    <li className="mt-1 border-t border-slate-800/80 px-2.5 py-1.5 text-[10px] text-slate-500">
+                    {SERVER_GROUPS.map((group, gIdx) => (
+                      <li
+                        key={group.id}
+                        role="group"
+                        aria-label={group.label}
+                        className={gIdx > 0 ? 'mt-1.5 border-t border-slate-800/80 pt-1.5' : ''}
+                      >
+                        <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {group.label}
+                        </div>
+                        <ul className="space-y-0.5">
+                          {group.servers.map((srv) => {
+                            const isSelected = srv.id === activeServer.id;
+                            const isAutoMatch = isAutoSelected && isSelected;
+                            return (
+                              <li key={srv.id} role="option" aria-selected={isSelected}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setManualServerId(srv.id);
+                                    setServerMode('manual');
+                                    setServerMenuOpen(false);
+                                  }}
+                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition ${
+                                    isSelected
+                                      ? 'bg-slate-800/90 font-semibold text-white'
+                                      : 'text-slate-300 hover:bg-slate-800/55 hover:text-white'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="truncate">{srv.label}</span>
+                                      {isAutoMatch && (
+                                        <span className="shrink-0 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-1.5 py-[1px] text-[9px] font-semibold text-cyan-300">
+                                          Auto
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] font-normal text-slate-500">
+                                      {srv.id === 'local'
+                                        ? 'Requires local Express /api server'
+                                        : srv.region}
+                                    </div>
+                                  </div>
+                                  {isSelected && (
+                                    <Check
+                                      className="h-3.5 w-3.5 shrink-0"
+                                      style={{ color: activeTheme.primary }}
+                                    />
+                                  )}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </li>
+                    ))}
+                    <li className="mt-1.5 border-t border-slate-800/80 px-2.5 py-1.5 text-[10px] text-slate-500">
                       Real throughput measured via Cloudflare global CDN edge
                     </li>
                   </motion.ul>
