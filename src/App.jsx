@@ -2,12 +2,20 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  CloudRain,
+  EyeOff,
+  Flame,
+  Flower2,
   Gauge,
   Globe,
   Palette,
   RotateCcw,
   ShieldCheck,
+  Snowflake,
+  Sparkles,
   Square,
 } from 'lucide-react';
 import SpeedGauge from './components/SpeedGauge';
@@ -18,6 +26,11 @@ import QualityBreakdown from './components/QualityBreakdown';
 import HistoryPanel from './components/HistoryPanel';
 import FaqSection from './components/FaqSection';
 import InfoModal from './components/InfoModal';
+import SeasonalBackground, {
+  SEASON_MODES,
+  detectCurrentSeasonEffect,
+  getSeasonLabel,
+} from './components/SeasonalBackground';
 import { COOL_GRADIENTS } from './utils/themes';
 import {
   CDN_CONFIG,
@@ -35,6 +48,17 @@ const PHASES = [
   { id: 'ping', label: 'Ping & Jitter' },
   { id: 'upload', label: 'Upload' },
 ];
+
+const SEASON_KEY = 'quantum_seasonal_effect_v1';
+
+const SEASON_ICONS = {
+  auto: Sparkles,
+  snow: Snowflake,
+  blossoms: Flower2,
+  rain: CloudRain,
+  embers: Flame,
+  off: EyeOff,
+};
 
 export default function App() {
   const [unit, setUnit] = useState('Mbps');
@@ -83,9 +107,52 @@ export default function App() {
   // Share Info Card modal open state (auto-opens 600ms after each test completes)
   const [shareOpen, setShareOpen] = useState(false);
 
+  // Seasonal background particle effect preference
+  const [seasonMode, setSeasonMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SEASON_KEY);
+      if (saved && SEASON_MODES.some((s) => s.id === saved)) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'auto';
+  });
+  const [seasonMenuOpen, setSeasonMenuOpen] = useState(false);
+  const seasonDropdownRef = useRef(null);
+  const detectedSeason = detectCurrentSeasonEffect();
+  const ActiveSeasonIcon = SEASON_ICONS[seasonMode] || Sparkles;
+
   const abortRef = useRef(null);
   const shareTimerRef = useRef(null);
   const isRunning = phase === 'download' || phase === 'ping' || phase === 'upload';
+
+  const handleSelectSeason = (nextMode) => {
+    setSeasonMode(nextMode);
+    setSeasonMenuOpen(false);
+    try {
+      localStorage.setItem(SEASON_KEY, nextMode);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (!seasonMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (seasonDropdownRef.current && !seasonDropdownRef.current.contains(e.target)) {
+        setSeasonMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setSeasonMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [seasonMenuOpen]);
 
   // Probe Cloudflare CDN reachability & auto-detect user ISP/City once on load
   useEffect(() => {
@@ -317,14 +384,17 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-[#0B0F19] bg-grid-subtle text-slate-100">
+      {/* Lightweight toggleable seasonal particle canvas behind UI */}
+      <SeasonalBackground mode={seasonMode} />
+
       {/* Subtle top ambient gradient vignette syncing with active theme */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[460px] transition-all duration-700"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[460px] transition-all duration-700"
         style={{ background: activeTheme.vignette }}
       />
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 sm:px-6 lg:px-8 py-5 sm:py-7 gap-6">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 sm:px-6 lg:px-8 py-5 sm:py-7 gap-6">
         {/* Header Bar */}
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Brand */}
@@ -372,8 +442,86 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Controls: Gradient Name Pill + Unit Toggle */}
+          {/* Right Controls: Seasonal Effect Picker + Gradient Name Pill + Unit Toggle */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Compact Seasonal Background Switcher */}
+            <div className="relative" ref={seasonDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setSeasonMenuOpen((prev) => !prev)}
+                aria-haspopup="listbox"
+                aria-expanded={seasonMenuOpen}
+                aria-label="Seasonal background effect"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+              >
+                <ActiveSeasonIcon className="h-3.5 w-3.5" style={{ color: activeTheme.primary }} />
+                <span>
+                  {seasonMode === 'auto'
+                    ? `Auto (${getSeasonLabel(detectedSeason)})`
+                    : getSeasonLabel(seasonMode)}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 text-slate-400 transition-transform duration-150 ${
+                    seasonMenuOpen ? 'rotate-180 text-white' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {seasonMenuOpen && (
+                  <motion.ul
+                    role="listbox"
+                    aria-label="Select seasonal background effect"
+                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                    transition={{ duration: 0.14 }}
+                    style={{
+                      borderColor: `${activeTheme.primary}40`,
+                      boxShadow: `0 18px 40px rgba(0,0,0,0.65), 0 0 22px ${activeTheme.glowSecondary}`,
+                    }}
+                    className="absolute right-0 top-full z-40 mt-1.5 w-40 overflow-hidden rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
+                  >
+                    {SEASON_MODES.map((opt) => {
+                      const OptIcon = SEASON_ICONS[opt.id] || Sparkles;
+                      const isSelected = opt.id === seasonMode;
+                      const label =
+                        opt.id === 'auto'
+                          ? `Auto (${getSeasonLabel(detectedSeason)})`
+                          : opt.label;
+                      return (
+                        <li key={opt.id} role="option" aria-selected={isSelected}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSeason(opt.id)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition ${
+                              isSelected
+                                ? 'bg-slate-800/90 font-semibold text-white'
+                                : 'text-slate-300 hover:bg-slate-800/55 hover:text-white'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 truncate">
+                              <OptIcon
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: isSelected ? activeTheme.primary : '#94a3b8' }}
+                              />
+                              <span className="truncate">{label}</span>
+                            </span>
+                            {isSelected && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: activeTheme.primary }}
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </motion.ul>
+                )}
+              </AnimatePresence>
+            </div>
+
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/85 px-3 py-1.5 text-[11px] font-medium text-slate-300">
               <span
                 className="h-2 w-2 rounded-full shrink-0"
