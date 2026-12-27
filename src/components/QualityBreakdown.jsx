@@ -130,7 +130,7 @@ export default function QualityBreakdown({
   const [copiedInline, setCopiedInline] = useState(false);
   const [toast, setToast] = useState(null);
   const [previewScale, setPreviewScale] = useState(1);
-  const [previewHeight, setPreviewHeight] = useState(500);
+  const [previewHeight, setPreviewHeight] = useState(440);
 
   const exportCardRef = useRef(null);
   const previewWrapRef = useRef(null);
@@ -170,15 +170,16 @@ export default function QualityBreakdown({
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
 
-  // Keep live 600px PNG preview scaled neatly to fit mobile & desktop modal widths with exact height
+  // Keep live 600px PNG preview scaled neatly to fit mobile & desktop modal widths with tight exact height
   useEffect(() => {
     if (!shareOpen) return undefined;
     const updateSize = () => {
       const avail = previewWrapRef.current?.clientWidth || window.innerWidth - 64;
-      setPreviewScale(Math.min(1, Math.max(0.42, (avail - 8) / 600)));
+      setPreviewScale(Math.min(1, Math.max(0.42, (avail - 4) / 600)));
       const inner = previewInnerRef.current;
       if (inner) {
-        const h = Math.ceil(inner.scrollHeight || inner.offsetHeight);
+        const cardEl = inner.firstElementChild || inner;
+        const h = cardEl.offsetHeight;
         if (h > 0) setPreviewHeight(h);
       }
     };
@@ -187,7 +188,7 @@ export default function QualityBreakdown({
     let ro;
     if (typeof ResizeObserver !== 'undefined' && previewInnerRef.current) {
       ro = new ResizeObserver(updateSize);
-      ro.observe(previewInnerRef.current);
+      ro.observe(previewInnerRef.current.firstElementChild || previewInnerRef.current);
       if (previewWrapRef.current) ro.observe(previewWrapRef.current);
     }
     window.addEventListener('resize', updateSize);
@@ -560,11 +561,11 @@ export default function QualityBreakdown({
               </div>
 
               {/* Scaled Live Preview */}
-              <div className="px-4 sm:px-6 pt-5 pb-5">
+              <div className="px-4 sm:px-6 pt-4 pb-3">
                 <div
                   ref={previewWrapRef}
-                  className="flex w-full justify-center"
-                  style={{ height: `${Math.ceil(previewHeight * previewScale) + 6}px` }}
+                  className="flex w-full items-start justify-center"
+                  style={{ height: `${Math.ceil(previewHeight * previewScale)}px` }}
                 >
                   <div
                     ref={previewInnerRef}
@@ -621,7 +622,7 @@ export default function QualityBreakdown({
               </div>
 
               {/* 4 Action Buttons */}
-              <div className="px-4 sm:px-6 pb-4 space-y-2.5">
+              <div className="px-4 sm:px-6 pb-4 space-y-2">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <button
                     type="button"
