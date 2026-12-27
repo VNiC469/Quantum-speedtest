@@ -537,6 +537,8 @@ export default function App() {
                 uploadMbps={uploadMbps}
                 pingMs={pingMs}
                 jitterMs={jitterMs}
+                unit={unit}
+                theme={activeTheme}
               />
             )}
           </AnimatePresence>
