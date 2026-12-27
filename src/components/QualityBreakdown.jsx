@@ -130,7 +130,7 @@ export default function QualityBreakdown({
   const [copiedInline, setCopiedInline] = useState(false);
   const [toast, setToast] = useState(null);
   const [previewScale, setPreviewScale] = useState(1);
-  const [previewHeight, setPreviewHeight] = useState(465);
+  const [previewHeight, setPreviewHeight] = useState(500);
 
   const exportCardRef = useRef(null);
   const previewWrapRef = useRef(null);
@@ -175,15 +175,26 @@ export default function QualityBreakdown({
     if (!shareOpen) return undefined;
     const updateSize = () => {
       const avail = previewWrapRef.current?.clientWidth || window.innerWidth - 64;
-      setPreviewScale(Math.min(1, Math.max(0.45, avail / 600)));
-      if (previewInnerRef.current?.offsetHeight) {
-        setPreviewHeight(previewInnerRef.current.offsetHeight);
+      setPreviewScale(Math.min(1, Math.max(0.42, (avail - 8) / 600)));
+      const inner = previewInnerRef.current;
+      if (inner) {
+        const h = Math.ceil(inner.scrollHeight || inner.offsetHeight);
+        if (h > 0) setPreviewHeight(h);
       }
     };
     const raf = requestAnimationFrame(updateSize);
+    const t = setTimeout(updateSize, 120);
+    let ro;
+    if (typeof ResizeObserver !== 'undefined' && previewInnerRef.current) {
+      ro = new ResizeObserver(updateSize);
+      ro.observe(previewInnerRef.current);
+      if (previewWrapRef.current) ro.observe(previewWrapRef.current);
+    }
     window.addEventListener('resize', updateSize);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(t);
+      ro?.disconnect();
       window.removeEventListener('resize', updateSize);
     };
   }, [shareOpen, items, ispInfo, unit, selectedServerId]);
@@ -549,15 +560,17 @@ export default function QualityBreakdown({
               </div>
 
               {/* Scaled Live Preview */}
-              <div className="px-4 sm:px-6 pt-5 pb-4">
+              <div className="px-4 sm:px-6 pt-5 pb-5">
                 <div
                   ref={previewWrapRef}
-                  className="flex w-full justify-center overflow-hidden"
-                  style={{ height: `${Math.round(previewHeight * previewScale)}px` }}
+                  className="flex w-full justify-center"
+                  style={{ height: `${Math.ceil(previewHeight * previewScale) + 6}px` }}
                 >
                   <div
                     ref={previewInnerRef}
                     style={{
+                      width: '600px',
+                      flexShrink: 0,
                       transform: `scale(${previewScale})`,
                       transformOrigin: 'top center',
                     }}
