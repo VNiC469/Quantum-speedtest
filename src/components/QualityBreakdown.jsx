@@ -1,14 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import html2canvas from 'html2canvas';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Gamepad2,
   Globe2,
   Instagram,
+  Loader2,
   MessageCircle,
   Share2,
   Sparkles,
@@ -16,6 +19,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import QuantumShareCard from './QuantumShareCard';
 import { computeQualityBreakdown } from '../utils/qualityScore';
 import { getSecurityInfo, getServerById } from '../utils/connectionInfo';
 import { formatMs, formatSpeed } from '../utils/format';
@@ -52,14 +56,8 @@ export function buildShareText({
     .map((item) => `• ${item.title}: ${item.tier.label} — ${item.smoothly}`)
     .join('\n');
 
-  const lines = [
-    divider,
-    '⚡ Quantum — Internet Speed Test',
-  ];
-
-  if (url) {
-    lines.push(`🌐 ${url}`);
-  }
+  const lines = [divider, '⚡ Quantum — Internet Speed Test'];
+  if (url) lines.push(`🌐 ${url}`);
 
   lines.push(
     divider,
@@ -106,6 +104,17 @@ async function copyTextToClipboard(text) {
   return ok;
 }
 
+function triggerPngDownload(blob, filename = 'quantum-speedtest-result.png') {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function QualityBreakdown({
   downloadMbps,
   uploadMbps,
@@ -114,10 +123,18 @@ export default function QualityBreakdown({
   unit = 'Mbps',
   theme = COOL_GRADIENTS[0],
   selectedServerId = 'auto',
+  ispInfo = null,
 }) {
   const [shareOpen, setShareOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
-  const [toast, setToast] = useState(null); // string | null
+  const [toast, setToast] = useState(null);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [previewHeight, setPreviewHeight] = useState(465);
+
+  const exportCardRef = useRef(null);
+  const previewWrapRef = useRef(null);
+  const previewInnerRef = useRef(null);
   const copiedTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
 
@@ -129,6 +146,11 @@ export default function QualityBreakdown({
   const securityInfo = useMemo(() => getSecurityInfo(), []);
   const selectedServer = useMemo(() => getServerById(selectedServerId), [selectedServerId]);
 
+  const currentHost =
+    typeof window !== 'undefined' ? window.location.host : 'quantum-speedtest.vercel.app';
+  const currentUrl =
+    typeof window !== 'undefined' ? window.location.href : 'https://quantum-speedtest.vercel.app/';
+
   const shareText = useMemo(
     () =>
       buildShareText({
@@ -138,15 +160,33 @@ export default function QualityBreakdown({
         jitterMs,
         unit,
         items,
-        url: typeof window !== 'undefined' ? window.location.href : '',
+        url: currentUrl,
         serverName: selectedServer.label,
         securityLabel: securityInfo.securityShort,
       }),
-    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, selectedServer, securityInfo]
+    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, currentUrl, selectedServer, securityInfo]
   );
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+
+  // Keep live 600px PNG preview scaled neatly to fit mobile & desktop modal widths with exact height
+  useEffect(() => {
+    if (!shareOpen) return undefined;
+    const updateSize = () => {
+      const avail = previewWrapRef.current?.clientWidth || window.innerWidth - 64;
+      setPreviewScale(Math.min(1, Math.max(0.45, avail / 600)));
+      if (previewInnerRef.current?.offsetHeight) {
+        setPreviewHeight(previewInnerRef.current.offsetHeight);
+      }
+    };
+    const raf = requestAnimationFrame(updateSize);
+    window.addEventListener('resize', updateSize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [shareOpen, items, ispInfo, unit, selectedServerId]);
 
   useEffect(() => {
     return () => {
@@ -164,7 +204,7 @@ export default function QualityBreakdown({
     return () => window.removeEventListener('keydown', handleKey);
   }, [shareOpen]);
 
-  const showToast = (message, duration = 2600) => {
+  const showToast = (message, duration = 2800) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(message);
     toastTimerRef.current = setTimeout(() => setToast(null), duration);
@@ -181,29 +221,109 @@ export default function QualityBreakdown({
     return ok;
   };
 
-  const handleInstagramShare = async () => {
-    // Prefer native share sheet on touch/mobile browsers so users can pick Instagram Stories directly
-    const isLikelyMobile =
-      typeof navigator !== 'undefined' &&
-      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-
-    if (isLikelyMobile && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: 'Quantum Speed Test Result',
-          text: shareText,
-        });
-        showToast('Result shared!');
-        setShareOpen(false);
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
-        // Fall through to copy + open Instagram
-      }
+  const renderCardBlob = async () => {
+    const node = exportCardRef.current;
+    if (!node) throw new Error('Card preview not ready');
+    setExporting(true);
+    try {
+      const canvas = await html2canvas(node, {
+        scale: 2,
+        backgroundColor: '#0B1221',
+        useCORS: true,
+        logging: false,
+      });
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Failed to encode PNG');
+      return blob;
+    } finally {
+      setExporting(false);
     }
+  };
 
-    await handleCopy('Result copied! Paste it into your Instagram Story or post.');
-    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+  const isMobileBrowser = () =>
+    typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+  const tryShareImage = async (blob, { includeText = true } = {}) => {
+    if (!isMobileBrowser() || typeof navigator.share !== 'function') return 'unsupported';
+    const file = new File([blob], 'quantum-speedtest-result.png', { type: 'image/png' });
+    if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
+      return 'unsupported';
+    }
+    try {
+      await navigator.share(
+        includeText
+          ? { title: 'Quantum Speed Test Result', text: shareText, files: [file] }
+          : { files: [file] }
+      );
+      return 'shared';
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelled';
+      return 'unsupported';
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    try {
+      const blob = await renderCardBlob();
+      triggerPngDownload(blob, 'quantum-speedtest-result.png');
+      showToast('PNG downloaded (quantum-speedtest-result.png)');
+    } catch {
+      showToast('Could not generate PNG. Please try again.');
+    }
+  };
+
+  const handleWhatsAppShare = async () => {
+    try {
+      if (isMobileBrowser()) {
+        const blob = await renderCardBlob();
+        const res = await tryShareImage(blob, { includeText: true });
+        if (res === 'shared') {
+          showToast('Shared to WhatsApp!');
+          return;
+        }
+        if (res === 'cancelled') return;
+      }
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleInstagramShare = async () => {
+    try {
+      const blob = await renderCardBlob();
+      const res = await tryShareImage(blob, { includeText: false });
+      if (res === 'shared') {
+        showToast('Shared to Instagram!');
+        return;
+      }
+      if (res === 'cancelled') return;
+      triggerPngDownload(blob, 'quantum-speedtest-result.png');
+      await copyTextToClipboard(shareText);
+      showToast('PNG downloaded & caption copied! Upload to your Instagram Story.');
+    } catch {
+      await copyTextToClipboard(shareText);
+      showToast('Caption copied! Paste it into your Instagram Story or post.');
+      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleTwitterShare = async () => {
+    try {
+      const blob = await renderCardBlob();
+      const res = await tryShareImage(blob, { includeText: true });
+      if (res === 'shared') {
+        showToast('Shared to X!');
+        return;
+      }
+      if (res === 'cancelled') return;
+      triggerPngDownload(blob, 'quantum-speedtest-result.png');
+      window.open(twitterUrl, '_blank', 'noopener,noreferrer');
+      showToast('PNG downloaded! Attach it to your post on X.');
+    } catch {
+      window.open(twitterUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (
@@ -280,7 +400,7 @@ export default function QualityBreakdown({
                 onClick={() => setShareOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={shareOpen}
-                aria-label="Open share result menu"
+                aria-label="Open shareable PNG card menu"
                 style={{
                   background: `linear-gradient(135deg, ${theme.fillPrimary}, ${theme.fillSecondary})`,
                   borderColor: `${theme.primary}66`,
@@ -308,7 +428,6 @@ export default function QualityBreakdown({
                 transition={{ duration: 0.25, delay: idx * 0.05 }}
                 className={`rounded-xl border ${tier.border} bg-slate-900/55 p-3.5 flex flex-col gap-3`}
               >
-                {/* Header: Icon, factor name, color-coded tier badge */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800/90 border border-slate-700/60">
@@ -325,7 +444,6 @@ export default function QualityBreakdown({
                   </span>
                 </div>
 
-                {/* Segmented 5-bar indicator */}
                 <div
                   className="grid grid-cols-5 gap-1.5"
                   role="meter"
@@ -334,20 +452,16 @@ export default function QualityBreakdown({
                   aria-valuemax={5}
                   aria-valuenow={tier.score}
                 >
-                  {[1, 2, 3, 4, 5].map((segment) => {
-                    const filled = segment <= tier.score;
-                    return (
-                      <span
-                        key={segment}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          filled ? tier.bar : 'bg-slate-800/95'
-                        }`}
-                      />
-                    );
-                  })}
+                  {[1, 2, 3, 4, 5].map((segment) => (
+                    <span
+                      key={segment}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        segment <= tier.score ? tier.bar : 'bg-slate-800/95'
+                      }`}
+                    />
+                  ))}
                 </div>
 
-                {/* Runs Smoothly & May Buffer / Lag rows */}
                 <div className="space-y-2.5 pt-0.5 text-[11px] leading-snug border-t border-slate-800/75">
                   <div className="flex items-start gap-2 pt-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400 mt-0.5" />
@@ -375,7 +489,7 @@ export default function QualityBreakdown({
         </div>
       </motion.section>
 
-      {/* Dark-mode glassmorphic Share Result modal (anchored to viewport) */}
+      {/* Shareable PNG Card Preview & Export Modal */}
       <AnimatePresence>
         {shareOpen && (
           <motion.div
@@ -385,7 +499,7 @@ export default function QualityBreakdown({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setShareOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           >
             <motion.div
               key="share-modal"
@@ -399,21 +513,12 @@ export default function QualityBreakdown({
               onClick={(e) => e.stopPropagation()}
               style={{
                 borderColor: `${theme.primary}45`,
-                boxShadow: `0 24px 60px rgba(0,0,0,0.6), 0 0 36px ${theme.glowSecondary}`,
+                boxShadow: `0 24px 70px rgba(0,0,0,0.7), 0 0 40px ${theme.glowSecondary}`,
               }}
-              className="glass-panel relative w-full max-w-md rounded-2xl border overflow-hidden"
+              className="glass-panel relative my-auto w-full max-w-[660px] rounded-2xl border overflow-hidden"
             >
-              {/* Modal top gradient accent bar */}
-              <div
-                aria-hidden="true"
-                className="h-[2px] w-full"
-                style={{
-                  background: `linear-gradient(90deg, ${theme.primary}, ${theme.secondary})`,
-                }}
-              />
-
               {/* Header */}
-              <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-800/80">
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800/80">
                 <div className="flex items-center gap-2.5">
                   <div
                     className="flex h-8 w-8 items-center justify-center rounded-lg border"
@@ -426,105 +531,162 @@ export default function QualityBreakdown({
                   </div>
                   <div>
                     <h3 id="share-modal-title" className="text-sm font-semibold text-white">
-                      Share Your Speed Test
+                      Quantum Info Card — Share &amp; Export
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      {formatSpeed(downloadMbps, unit)} {unit} down · {formatSpeed(uploadMbps, unit)} {unit} up · {formatMs(pingMs)} ms ping
+                      Live 2× PNG preview with QR code, server info &amp; quality score
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShareOpen(false)}
-                  aria-label="Close share menu"
+                  aria-label="Close share card modal"
                   className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-800/60 text-slate-300 transition hover:bg-slate-700 hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Social Share Action Buttons */}
-              <div className="p-5 space-y-4">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {/* WhatsApp */}
+              {/* Scaled Live Preview */}
+              <div className="px-4 sm:px-6 pt-5 pb-4">
+                <div
+                  ref={previewWrapRef}
+                  className="flex w-full justify-center overflow-hidden"
+                  style={{ height: `${Math.round(previewHeight * previewScale)}px` }}
+                >
+                  <div
+                    ref={previewInnerRef}
+                    style={{
+                      transform: `scale(${previewScale})`,
+                      transformOrigin: 'top center',
+                    }}
+                  >
+                    <QuantumShareCard
+                      downloadMbps={downloadMbps}
+                      uploadMbps={uploadMbps}
+                      pingMs={pingMs}
+                      jitterMs={jitterMs}
+                      unit={unit}
+                      items={items}
+                      serverLabel={selectedServer.label}
+                      ispInfo={ispInfo}
+                      isHttps={securityInfo.isHttps}
+                      securityShort={securityInfo.securityShort}
+                      host={currentHost}
+                      url={currentUrl}
+                    />
+                  </div>
+                </div>
+
+                {/* Unscaled off-screen capture node so html2canvas ALWAYS exports crisp 1200px 2× PNG */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'fixed',
+                    left: '-9999px',
+                    top: '0px',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <QuantumShareCard
+                    ref={exportCardRef}
+                    downloadMbps={downloadMbps}
+                    uploadMbps={uploadMbps}
+                    pingMs={pingMs}
+                    jitterMs={jitterMs}
+                    unit={unit}
+                    items={items}
+                    serverLabel={selectedServer.label}
+                    ispInfo={ispInfo}
+                    isHttps={securityInfo.isHttps}
+                    securityShort={securityInfo.securityShort}
+                    host={currentHost}
+                    url={currentUrl}
+                  />
+                </div>
+              </div>
+
+              {/* 4 Action Buttons */}
+              <div className="px-4 sm:px-6 pb-4 space-y-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleDownloadPng}
+                    style={{
+                      background: 'linear-gradient(135deg, #22d3ee, #6366f1)',
+                      boxShadow: '0 0 20px rgba(34, 211, 238, 0.3)',
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-60"
+                  >
+                    {exporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    <span>Download PNG</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleWhatsAppShare}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400/65 hover:bg-emerald-500/25 disabled:opacity-60"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>WhatsApp</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleInstagramShare}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-pink-500/40 bg-gradient-to-r from-purple-500/20 via-pink-500/20 to-amber-500/15 px-3 py-2.5 text-xs font-semibold text-pink-200 transition hover:border-pink-400/65 hover:brightness-110 disabled:opacity-60"
+                  >
+                    <Instagram className="h-3.5 w-3.5 text-pink-400" />
+                    <span>Instagram</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleTwitterShare}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-600/70 bg-slate-800/80 px-3 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-slate-400/80 hover:bg-slate-700/85 disabled:opacity-60"
+                  >
+                    <XLogo className="h-3.5 w-3.5 text-white" />
+                    <span>X (Twitter)</span>
+                  </button>
+                </div>
+
+                {/* Secondary helper: Copy text info card */}
+                <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy()}
+                    className="inline-flex items-center gap-1.5 font-medium text-cyan-300 transition hover:text-cyan-200"
+                  >
+                    {copiedInline ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span className="text-emerald-300">Copied text info card!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy plain-text Info Card</span>
+                      </>
+                    )}
+                  </button>
                   <a
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-3 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-500/20"
+                    className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-300 transition"
                   >
-                    <span className="flex items-center gap-2">
-                      <MessageCircle className="h-4 w-4 text-emerald-400" />
-                      <span>WhatsApp</span>
-                    </span>
-                    <ExternalLink className="h-3 w-3 opacity-60" />
+                    <span>Direct text link</span>
+                    <ExternalLink className="h-3 w-3" />
                   </a>
-
-                  {/* X (Twitter) */}
-                  <a
-                    href={twitterUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-600/60 bg-slate-800/70 px-3.5 py-3 text-xs font-semibold text-slate-100 transition hover:border-slate-400/70 hover:bg-slate-700/80"
-                  >
-                    <span className="flex items-center gap-2">
-                      <XLogo className="h-3.5 w-3.5 text-white" />
-                      <span>X (Twitter)</span>
-                    </span>
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </a>
-
-                  {/* Instagram */}
-                  <button
-                    type="button"
-                    onClick={handleInstagramShare}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-pink-500/35 bg-gradient-to-r from-purple-500/15 via-pink-500/15 to-amber-500/12 px-3.5 py-3 text-xs font-semibold text-pink-200 transition hover:border-pink-400/60 hover:brightness-110"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Instagram className="h-4 w-4 text-pink-400" />
-                      <span>Instagram</span>
-                    </span>
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </button>
-
-                  {/* Copy Result */}
-                  <button
-                    type="button"
-                    onClick={() => handleCopy()}
-                    style={
-                      copiedInline
-                        ? undefined
-                        : {
-                            background: `linear-gradient(135deg, ${theme.fillPrimary}, ${theme.fillSecondary})`,
-                            borderColor: `${theme.primary}55`,
-                          }
-                    }
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-xs font-semibold transition ${
-                      copiedInline
-                        ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
-                        : 'text-white hover:brightness-110'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {copiedInline ? (
-                        <Check className="h-4 w-4 text-emerald-300" />
-                      ) : (
-                        <Copy className="h-4 w-4 text-white" />
-                      )}
-                      <span>{copiedInline ? 'Copied!' : 'Copy Result'}</span>
-                    </span>
-                  </button>
-                </div>
-
-                {/* Live formatted text preview */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[10.5px] font-medium text-slate-400">
-                    <span>Message preview</span>
-                    <span className="font-mono text-slate-500">{unit}</span>
-                  </div>
-                  <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 font-mono text-[10.5px] leading-relaxed text-slate-300">
-                    {shareText}
-                  </pre>
                 </div>
               </div>
             </motion.div>

@@ -40,21 +40,29 @@ export async function detectUserIsp(timeoutMs = 4500) {
       cache: 'no-store',
       signal: controller.signal,
     });
-    if (!res.ok) return { ok: false, isp: null, city: null, display: 'Unavailable offline' };
+    if (!res.ok) {
+      return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
+    }
     const data = await res.json();
     const rawOrg = typeof data?.org === 'string' ? data.org.trim() : '';
     // Strip leading ASN code (e.g., "AS55836 Reliance Jio Infocomm" -> "Reliance Jio Infocomm")
     const cleanIsp = rawOrg.replace(/^AS\d+\s+/i, '').trim() || data?.asn || null;
     const city = typeof data?.city === 'string' ? data.city.trim() : null;
+    const country =
+      typeof data?.country_name === 'string' && data.country_name.trim()
+        ? data.country_name.trim()
+        : typeof data?.country === 'string' && data.country.trim()
+        ? data.country.trim()
+        : null;
 
     if (!cleanIsp && !city) {
-      return { ok: false, isp: null, city: null, display: 'Unavailable offline' };
+      return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
     }
 
     const display = cleanIsp && city ? `${cleanIsp} · ${city}` : cleanIsp || city;
-    return { ok: true, isp: cleanIsp, city, display };
+    return { ok: true, isp: cleanIsp, city, country, display };
   } catch {
-    return { ok: false, isp: null, city: null, display: 'Unavailable offline' };
+    return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
   } finally {
     clearTimeout(timer);
   }

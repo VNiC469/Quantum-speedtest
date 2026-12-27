@@ -104,6 +104,7 @@ export default function App() {
         display: res.display,
         isp: res.isp,
         city: res.city,
+        country: res.country,
       });
     });
 
@@ -564,6 +565,7 @@ export default function App() {
                 unit={unit}
                 theme={activeTheme}
                 selectedServerId={selectedServerId}
+                ispInfo={ispInfo}
               />
             )}
           </AnimatePresence>
