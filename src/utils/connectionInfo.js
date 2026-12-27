@@ -15,6 +15,24 @@ export function getServerById(id) {
   return ISP_SERVERS.find((s) => s.id === id) || ISP_SERVERS[0];
 }
 
+export function getDisplayHost() {
+  if (typeof window === 'undefined') return 'Quantum Internet Speed Test';
+  const rawHost = window.location.host || '';
+  if (!rawHost || /localhost|127\.0\.0\.1/i.test(rawHost)) {
+    return 'Quantum Internet Speed Test';
+  }
+  return rawHost;
+}
+
+export function getDisplayShareUrl() {
+  if (typeof window === 'undefined') return 'Quantum Internet Speed Test';
+  const rawHost = window.location.host || '';
+  if (!rawHost || /localhost|127\.0\.0\.1/i.test(rawHost)) {
+    return 'Quantum Internet Speed Test';
+  }
+  return window.location.href;
+}
+
 export function getSecurityInfo() {
   const isBrowser = typeof window !== 'undefined';
   const isHttps = isBrowser ? window.location.protocol === 'https:' : true;

@@ -21,7 +21,12 @@ import {
 } from 'lucide-react';
 import QuantumShareCard from './QuantumShareCard';
 import { computeQualityBreakdown } from '../utils/qualityScore';
-import { getSecurityInfo, getServerById } from '../utils/connectionInfo';
+import {
+  getDisplayHost,
+  getDisplayShareUrl,
+  getSecurityInfo,
+  getServerById,
+} from '../utils/connectionInfo';
 import { formatMs, formatSpeed } from '../utils/format';
 import { COOL_GRADIENTS } from '../utils/themes';
 
@@ -154,10 +159,12 @@ export default function QualityBreakdown({
   const securityInfo = useMemo(() => getSecurityInfo(), []);
   const selectedServer = useMemo(() => getServerById(selectedServerId), [selectedServerId]);
 
-  const currentHost =
-    typeof window !== 'undefined' ? window.location.host : 'quantum-speedtest.vercel.app';
-  const currentUrl =
-    typeof window !== 'undefined' ? window.location.href : 'https://quantum-speedtest.vercel.app/';
+  const currentHost = getDisplayHost();
+  const displayShareUrl = getDisplayShareUrl();
+  const qrTargetUrl =
+    typeof window !== 'undefined' && !/localhost|127\.0\.0\.1/i.test(window.location.host || '')
+      ? window.location.href
+      : 'https://quantum-speedtest.vercel.app/';
 
   const shareText = useMemo(
     () =>
@@ -168,11 +175,11 @@ export default function QualityBreakdown({
         jitterMs,
         unit,
         items,
-        url: currentUrl,
+        url: displayShareUrl,
         serverName: selectedServer.label,
         securityLabel: securityInfo.securityShort,
       }),
-    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, currentUrl, selectedServer, securityInfo]
+    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, displayShareUrl, selectedServer, securityInfo]
   );
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
@@ -599,7 +606,7 @@ export default function QualityBreakdown({
                       isHttps={securityInfo.isHttps}
                       securityShort={securityInfo.securityShort}
                       host={currentHost}
-                      url={currentUrl}
+                      url={qrTargetUrl}
                     />
                   </div>
                 </div>
@@ -628,7 +635,7 @@ export default function QualityBreakdown({
                     isHttps={securityInfo.isHttps}
                     securityShort={securityInfo.securityShort}
                     host={currentHost}
-                    url={currentUrl}
+                    url={qrTargetUrl}
                   />
                 </div>
               </div>
