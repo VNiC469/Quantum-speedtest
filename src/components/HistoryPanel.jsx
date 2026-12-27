@@ -62,8 +62,23 @@ export default function HistoryPanel({ history, unit, onClear }) {
                     <td className="py-3 px-5 font-sans text-slate-300 whitespace-nowrap">
                       {formatTimestamp(item.timestamp)}
                     </td>
-                    <td className="py-3 px-4 font-sans text-slate-300 max-w-[200px] truncate">
-                      {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                    <td className="py-3 px-4 font-sans text-slate-300 max-w-[240px]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">
+                          {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                        </span>
+                        {item.serverMode && (
+                          <span
+                            className={`shrink-0 rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${
+                              item.serverMode === 'manual'
+                                ? 'border-indigo-400/35 bg-indigo-500/12 text-indigo-300'
+                                : 'border-cyan-400/35 bg-cyan-500/12 text-cyan-300'
+                            }`}
+                          >
+                            {item.serverMode === 'manual' ? 'Manual' : 'Auto'}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-right font-semibold text-cyan-300 whitespace-nowrap">
                       {formatSpeed(item.downloadMbps, unit)}{' '}
@@ -95,8 +110,21 @@ export default function HistoryPanel({ history, unit, onClear }) {
                   <span className="font-medium text-slate-300 shrink-0">
                     {formatTimestamp(item.timestamp)}
                   </span>
-                  <span className="truncate text-[10.5px] text-slate-400">
-                    {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                  <span className="inline-flex items-center gap-1 min-w-0 truncate text-[10.5px] text-slate-400">
+                    <span className="truncate">
+                      {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                    </span>
+                    {item.serverMode && (
+                      <span
+                        className={`shrink-0 rounded-full border px-1.5 py-[1px] text-[8.5px] font-semibold ${
+                          item.serverMode === 'manual'
+                            ? 'border-indigo-400/35 bg-indigo-500/12 text-indigo-300'
+                            : 'border-cyan-400/35 bg-cyan-500/12 text-cyan-300'
+                        }`}
+                      >
+                        {item.serverMode === 'manual' ? 'Manual' : 'Auto'}
+                      </span>
+                    )}
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-2 font-mono text-xs tabular-nums">

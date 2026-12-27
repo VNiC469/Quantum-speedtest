@@ -2,10 +2,9 @@
 // used across the header selector, ServerSecurityStrip, HistoryPanel, and Share Info Card.
 
 export const ISP_SERVERS = [
-  { id: 'auto', label: 'Auto (Best for Your Region)', short: 'Auto (Region)', region: 'Smart Auto-Select' },
   { id: 'cloudflare', label: 'Cloudflare CDN — Global Edge', short: 'Cloudflare CDN', region: 'Global Edge' },
-  { id: 'jio-mumbai', label: 'Reliance Jio — Mumbai', short: 'Jio Mumbai', region: 'Mumbai, IN' },
   { id: 'jio-ahmedabad', label: 'Reliance Jio — Ahmedabad', short: 'Jio Ahmedabad', region: 'Gujarat, IN' },
+  { id: 'jio-mumbai', label: 'Reliance Jio — Mumbai', short: 'Jio Mumbai', region: 'Mumbai, IN' },
   { id: 'airtel-mumbai', label: 'Bharti Airtel — Mumbai', short: 'Airtel Mumbai', region: 'Maharashtra, IN' },
   { id: 'airtel-delhi', label: 'Bharti Airtel — New Delhi', short: 'Airtel Delhi', region: 'Delhi NCR, IN' },
   { id: 'vi-pune', label: 'Vodafone Idea (Vi) — Pune', short: 'Vi Pune', region: 'Pune, IN' },
@@ -14,6 +13,12 @@ export const ISP_SERVERS = [
   { id: 'bsnl-delhi', label: 'BSNL Broadband — New Delhi', short: 'BSNL Delhi', region: 'New Delhi, IN' },
   { id: 'local', label: 'Local Server (Express)', short: 'Local Express', region: 'localhost / LAN' },
 ];
+
+export function formatServerWithMode(label, mode) {
+  if (!label) return 'Cloudflare CDN — Global Edge (Auto)';
+  const tag = mode === 'manual' ? 'Manual' : 'Auto';
+  return `${label} (${tag})`;
+}
 
 export function getServerById(id) {
   return ISP_SERVERS.find((s) => s.id === id) || ISP_SERVERS[0];

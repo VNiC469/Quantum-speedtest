@@ -33,13 +33,17 @@ export default function ServerSecurityStrip({
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Test Server
               </span>
-              {isAutoSelected && (
+              {isAutoSelected ? (
                 <span
                   title="Auto-selected (Best for your region)"
                   className="inline-flex items-center gap-0.5 rounded-full border border-cyan-400/35 bg-cyan-500/12 px-1.5 py-[1px] text-[9px] font-semibold text-cyan-300 whitespace-nowrap"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
                   Auto
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-indigo-400/35 bg-indigo-500/12 px-1.5 py-[1px] text-[9px] font-semibold text-indigo-300 whitespace-nowrap">
+                  Manual
                 </span>
               )}
             </div>
