@@ -124,8 +124,16 @@ export default function QualityBreakdown({
   theme = COOL_GRADIENTS[0],
   selectedServerId = 'auto',
   ispInfo = null,
+  shareOpen: controlledShareOpen,
+  onShareOpenChange,
 }) {
-  const [shareOpen, setShareOpen] = useState(false);
+  const [internalShareOpen, setInternalShareOpen] = useState(false);
+  const shareOpen =
+    controlledShareOpen !== undefined ? controlledShareOpen : internalShareOpen;
+  const setShareOpen = (next) => {
+    if (onShareOpenChange) onShareOpenChange(next);
+    else setInternalShareOpen(next);
+  };
   const [exporting, setExporting] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
   const [toast, setToast] = useState(null);
@@ -424,7 +432,7 @@ export default function QualityBreakdown({
                 className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md transition-all hover:brightness-110 whitespace-nowrap"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                <span>Share Result</span>
+                <span>Share Info Card</span>
               </motion.button>
             </div>
           </div>

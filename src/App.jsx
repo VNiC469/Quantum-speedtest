@@ -80,7 +80,11 @@ export default function App() {
   const [selectedServerId, setSelectedServerId] = useState('auto');
   const [ispInfo, setIspInfo] = useState({ status: 'loading', display: 'Detecting ISP…' });
 
+  // Share Info Card modal open state (auto-opens 600ms after each test completes)
+  const [shareOpen, setShareOpen] = useState(false);
+
   const abortRef = useRef(null);
+  const shareTimerRef = useRef(null);
   const isRunning = phase === 'download' || phase === 'ping' || phase === 'upload';
 
   // Probe Cloudflare CDN reachability & auto-detect user ISP/City once on load
@@ -114,8 +118,13 @@ export default function App() {
   }, []);
 
   const stopTest = useCallback(() => {
+    if (shareTimerRef.current) {
+      clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = null;
+    }
     abortRef.current?.abort();
     abortRef.current = null;
+    setShareOpen(false);
     setPhase('idle');
     setPhaseProgress(0);
     setIsWarmup(false);
@@ -127,6 +136,12 @@ export default function App() {
       stopTest();
       return;
     }
+
+    if (shareTimerRef.current) {
+      clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = null;
+    }
+    setShareOpen(false);
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -254,6 +269,12 @@ export default function App() {
         jitterMs: pingResult.jitterMs,
       };
       setHistory(saveHistoryEntry(entry));
+
+      // Auto-open the Share Info Card modal after a brief 600ms pause so users see the completed gauge
+      shareTimerRef.current = setTimeout(() => {
+        shareTimerRef.current = null;
+        setShareOpen(true);
+      }, 600);
     } catch (err) {
       if (err?.name === 'AbortError' || controller.signal.aborted) {
         return;
@@ -271,9 +292,10 @@ export default function App() {
     }
   }, [isRunning, stopTest]);
 
-  // Cleanup active streams on unmount
+  // Cleanup active streams and pending timers on unmount
   useEffect(() => {
     return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
       abortRef.current?.abort();
     };
   }, []);
@@ -566,6 +588,8 @@ export default function App() {
                 theme={activeTheme}
                 selectedServerId={selectedServerId}
                 ispInfo={ispInfo}
+                shareOpen={shareOpen}
+                onShareOpenChange={setShareOpen}
               />
             )}
           </AnimatePresence>
