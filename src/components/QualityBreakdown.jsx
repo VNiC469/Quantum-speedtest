@@ -252,21 +252,23 @@ export default function QualityBreakdown({
     }
   };
 
-  const isMobileBrowser = () =>
-    typeof navigator !== 'undefined' &&
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-
   const tryShareImage = async (blob, { includeText = true } = {}) => {
-    if (!isMobileBrowser() || typeof navigator.share !== 'function') return 'unsupported';
+    if (
+      typeof navigator === 'undefined' ||
+      typeof navigator.share !== 'function' ||
+      typeof navigator.canShare !== 'function'
+    ) {
+      return 'unsupported';
+    }
     const file = new File([blob], 'quantum-speedtest-result.png', { type: 'image/png' });
-    if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
+    if (!navigator.canShare({ files: [file] })) {
       return 'unsupported';
     }
     try {
       await navigator.share(
         includeText
-          ? { title: 'Quantum Speed Test Result', text: shareText, files: [file] }
-          : { files: [file] }
+          ? { title: 'Quantum — Internet Speed Test', text: shareText, files: [file] }
+          : { title: 'Quantum — Internet Speed Test', files: [file] }
       );
       return 'shared';
     } catch (err) {
@@ -287,16 +289,16 @@ export default function QualityBreakdown({
 
   const handleWhatsAppShare = async () => {
     try {
-      if (isMobileBrowser()) {
-        const blob = await renderCardBlob();
-        const res = await tryShareImage(blob, { includeText: true });
-        if (res === 'shared') {
-          showToast('Shared to WhatsApp!');
-          return;
-        }
-        if (res === 'cancelled') return;
+      const blob = await renderCardBlob();
+      const res = await tryShareImage(blob, { includeText: true });
+      if (res === 'shared') {
+        showToast('Shared Info Card PNG to WhatsApp!');
+        return;
       }
+      if (res === 'cancelled') return;
+      triggerPngDownload(blob, 'quantum-speedtest-result.png');
       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      showToast('Card PNG downloaded! Attach it in WhatsApp.');
     } catch {
       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
     }
@@ -305,15 +307,16 @@ export default function QualityBreakdown({
   const handleInstagramShare = async () => {
     try {
       const blob = await renderCardBlob();
-      const res = await tryShareImage(blob, { includeText: false });
+      const res = await tryShareImage(blob, { includeText: true });
       if (res === 'shared') {
-        showToast('Shared to Instagram!');
+        showToast('Shared Info Card PNG to Instagram!');
         return;
       }
       if (res === 'cancelled') return;
       triggerPngDownload(blob, 'quantum-speedtest-result.png');
       await copyTextToClipboard(shareText);
-      showToast('PNG downloaded & caption copied! Upload to your Instagram Story.');
+      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+      showToast('Card PNG downloaded & caption copied! Upload it to Instagram.');
     } catch {
       await copyTextToClipboard(shareText);
       showToast('Caption copied! Paste it into your Instagram Story or post.');
@@ -326,13 +329,13 @@ export default function QualityBreakdown({
       const blob = await renderCardBlob();
       const res = await tryShareImage(blob, { includeText: true });
       if (res === 'shared') {
-        showToast('Shared to X!');
+        showToast('Shared Info Card PNG to X!');
         return;
       }
       if (res === 'cancelled') return;
       triggerPngDownload(blob, 'quantum-speedtest-result.png');
       window.open(twitterUrl, '_blank', 'noopener,noreferrer');
-      showToast('PNG downloaded! Attach it to your post on X.');
+      showToast('Card PNG downloaded! Attach it to your post on X.');
     } catch {
       window.open(twitterUrl, '_blank', 'noopener,noreferrer');
     }
@@ -561,7 +564,7 @@ export default function QualityBreakdown({
               </div>
 
               {/* Scaled Live Preview */}
-              <div className="px-4 sm:px-6 pt-4 pb-3">
+              <div className="px-4 sm:px-6 pt-4 pb-0">
                 <div
                   ref={previewWrapRef}
                   className="flex w-full items-start justify-center"
@@ -605,6 +608,7 @@ export default function QualityBreakdown({
                 >
                   <QuantumShareCard
                     ref={exportCardRef}
+                    id="shareInfoCard"
                     downloadMbps={downloadMbps}
                     uploadMbps={uploadMbps}
                     pingMs={pingMs}
@@ -622,8 +626,8 @@ export default function QualityBreakdown({
               </div>
 
               {/* 4 Action Buttons */}
-              <div className="px-4 sm:px-6 pb-4 space-y-2">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="px-4 sm:px-6 pb-4 mt-3 space-y-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
                     disabled={exporting}
@@ -702,15 +706,33 @@ export default function QualityBreakdown({
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
+
+                {/* Inline toast underneath share buttons */}
+                <AnimatePresence>
+                  {toast && (
+                    <motion.div
+                      role="status"
+                      aria-live="polite"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 2 }}
+                      transition={{ duration: 0.16 }}
+                      className="flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-[11px] font-semibold text-emerald-200"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      <span>{toast}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Viewport-anchored toast confirmation */}
+      {/* Viewport-anchored toast confirmation (when modal is closed) */}
       <AnimatePresence>
-        {toast && (
+        {toast && !shareOpen && (
           <motion.div
             role="status"
             aria-live="polite"

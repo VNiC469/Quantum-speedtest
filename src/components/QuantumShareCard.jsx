@@ -31,6 +31,7 @@ const TIER_BORDER_COLORS = {
 
 const QuantumShareCard = forwardRef(function QuantumShareCard(
   {
+    id,
     downloadMbps,
     uploadMbps,
     pingMs,
@@ -91,6 +92,7 @@ const QuantumShareCard = forwardRef(function QuantumShareCard(
   return (
     <div
       ref={ref}
+      id={id}
       style={{
         width: '600px',
         padding: '1.5px',
