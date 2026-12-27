@@ -454,6 +454,7 @@ const QuantumShareCard = forwardRef(function QuantumShareCard(
           }}
         >
           <div
+            id="cardServerVal"
             style={{
               fontSize: '11.5px',
               fontWeight: 600,
@@ -464,7 +465,7 @@ const QuantumShareCard = forwardRef(function QuantumShareCard(
             }}
           >
             <span style={{ marginRight: '6px' }}>🖥️</span>
-            <span style={{ color: '#94a3b8' }}>Server:</span> {displayServer}
+            <span style={{ color: '#94a3b8' }}>Server:</span> {serverLabel}
           </div>
           <div
             style={{

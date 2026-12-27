@@ -46,6 +46,7 @@ export default function HistoryPanel({ history, unit, onClear }) {
               <thead>
                 <tr className="border-b border-slate-800/70 bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   <th className="py-2.5 px-5">Time</th>
+                  <th className="py-2.5 px-4">Server</th>
                   <th className="py-2.5 px-4 text-right">Download</th>
                   <th className="py-2.5 px-4 text-right">Upload</th>
                   <th className="py-2.5 px-4 text-right">Ping</th>
@@ -58,22 +59,25 @@ export default function HistoryPanel({ history, unit, onClear }) {
                     key={item.id}
                     className="transition-colors hover:bg-slate-800/30"
                   >
-                    <td className="py-3 px-5 font-sans text-slate-300">
+                    <td className="py-3 px-5 font-sans text-slate-300 whitespace-nowrap">
                       {formatTimestamp(item.timestamp)}
                     </td>
-                    <td className="py-3 px-4 text-right font-semibold text-cyan-300">
+                    <td className="py-3 px-4 font-sans text-slate-300 max-w-[200px] truncate">
+                      {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                    </td>
+                    <td className="py-3 px-4 text-right font-semibold text-cyan-300 whitespace-nowrap">
                       {formatSpeed(item.downloadMbps, unit)}{' '}
                       <span className="text-[10px] font-normal text-slate-500">{unit}</span>
                     </td>
-                    <td className="py-3 px-4 text-right font-semibold text-fuchsia-300">
+                    <td className="py-3 px-4 text-right font-semibold text-fuchsia-300 whitespace-nowrap">
                       {formatSpeed(item.uploadMbps, unit)}{' '}
                       <span className="text-[10px] font-normal text-slate-500">{unit}</span>
                     </td>
-                    <td className="py-3 px-4 text-right text-amber-300">
+                    <td className="py-3 px-4 text-right text-amber-300 whitespace-nowrap">
                       {formatMs(item.pingMs)}{' '}
                       <span className="text-[10px] text-slate-500">ms</span>
                     </td>
-                    <td className="py-3 px-5 text-right text-emerald-300">
+                    <td className="py-3 px-5 text-right text-emerald-300 whitespace-nowrap">
                       {formatMs(item.jitterMs)}{' '}
                       <span className="text-[10px] text-slate-500">ms</span>
                     </td>
@@ -86,9 +90,14 @@ export default function HistoryPanel({ history, unit, onClear }) {
           {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-slate-800/70">
             {history.map((item) => (
-              <div key={item.id} className="p-4 space-y-2.5">
-                <div className="text-xs font-medium text-slate-300">
-                  {formatTimestamp(item.timestamp)}
+              <div key={item.id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-slate-300 shrink-0">
+                    {formatTimestamp(item.timestamp)}
+                  </span>
+                  <span className="truncate text-[10.5px] text-slate-400">
+                    {item.serverLabel || 'Cloudflare CDN — Global Edge'}
+                  </span>
                 </div>
                 <div className="grid grid-cols-4 gap-2 font-mono text-xs tabular-nums">
                   <div>

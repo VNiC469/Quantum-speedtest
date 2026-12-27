@@ -1,18 +1,60 @@
-// Shared server profiles, ISP auto-detection, and connection security details
-// used across the ServerSecurityStrip and the Share Result Info Card.
+// Shared server catalog, regional auto-selection, ISP detection, and security info
+// used across the header selector, ServerSecurityStrip, HistoryPanel, and Share Info Card.
 
 export const ISP_SERVERS = [
-  { id: 'auto', label: 'Auto (Nearest Edge)', short: 'Auto Edge' },
-  { id: 'jio', label: 'Reliance Jio — Mumbai / Ahmedabad', short: 'Reliance Jio' },
-  { id: 'airtel', label: 'Bharti Airtel — Mumbai / Delhi', short: 'Bharti Airtel' },
-  { id: 'vi', label: 'Vodafone Idea (Vi) — Pune', short: 'Vodafone Idea (Vi)' },
-  { id: 'act', label: 'ACT Fibernet — Bengaluru / Hyderabad', short: 'ACT Fibernet' },
-  { id: 'bsnl', label: 'BSNL Broadband — New Delhi', short: 'BSNL Broadband' },
-  { id: 'cloudflare', label: 'Cloudflare CDN — Global', short: 'Cloudflare CDN' },
+  { id: 'auto', label: 'Auto (Best for Your Region)', short: 'Auto (Region)', region: 'Smart Auto-Select' },
+  { id: 'cloudflare', label: 'Cloudflare CDN — Global Edge', short: 'Cloudflare CDN', region: 'Global Edge' },
+  { id: 'jio-mumbai', label: 'Reliance Jio — Mumbai', short: 'Jio Mumbai', region: 'Mumbai, IN' },
+  { id: 'jio-ahmedabad', label: 'Reliance Jio — Ahmedabad', short: 'Jio Ahmedabad', region: 'Gujarat, IN' },
+  { id: 'airtel-mumbai', label: 'Bharti Airtel — Mumbai', short: 'Airtel Mumbai', region: 'Maharashtra, IN' },
+  { id: 'airtel-delhi', label: 'Bharti Airtel — New Delhi', short: 'Airtel Delhi', region: 'Delhi NCR, IN' },
+  { id: 'vi-pune', label: 'Vodafone Idea (Vi) — Pune', short: 'Vi Pune', region: 'Pune, IN' },
+  { id: 'act-bengaluru', label: 'ACT Fibernet — Bengaluru', short: 'ACT Bengaluru', region: 'Karnataka, IN' },
+  { id: 'act-hyderabad', label: 'ACT Fibernet — Hyderabad', short: 'ACT Hyderabad', region: 'Telangana, IN' },
+  { id: 'bsnl-delhi', label: 'BSNL Broadband — New Delhi', short: 'BSNL Delhi', region: 'New Delhi, IN' },
+  { id: 'local', label: 'Local Server (Express)', short: 'Local Express', region: 'localhost / LAN' },
 ];
 
 export function getServerById(id) {
   return ISP_SERVERS.find((s) => s.id === id) || ISP_SERVERS[0];
+}
+
+// Pick the closest / best regional server based on detected city, state/region, and ISP.
+export function pickBestServerForRegion({ city, region, isp } = {}) {
+  const hay = `${city || ''} ${region || ''}`.toLowerCase();
+  const ispLower = (isp || '').toLowerCase();
+
+  if (/(gujarat|ahmedabad|surat|vadodara|rajkot|junagadh|gandhinagar)/.test(hay)) {
+    return getServerById('jio-ahmedabad');
+  }
+  if (/(pune)/.test(hay)) {
+    return getServerById('vi-pune');
+  }
+  if (/(maharashtra|mumbai|thane|navi mumbai|nagpur|nashik)/.test(hay)) {
+    return ispLower.includes('jio')
+      ? getServerById('jio-mumbai')
+      : getServerById('airtel-mumbai');
+  }
+  if (/(delhi|new delhi|ncr|noida|gurugram|gurgaon|ghaziabad|faridabad|haryana)/.test(hay)) {
+    return ispLower.includes('bsnl')
+      ? getServerById('bsnl-delhi')
+      : getServerById('airtel-delhi');
+  }
+  if (/(telangana|hyderabad|secunderabad|warangal)/.test(hay)) {
+    return getServerById('act-hyderabad');
+  }
+  if (/(karnataka|bengaluru|bangalore|mysuru|mysore)/.test(hay)) {
+    return getServerById('act-bengaluru');
+  }
+  return getServerById('cloudflare');
+}
+
+export function resolveActiveServer(selectedServerId, ispInfo) {
+  if (!selectedServerId || selectedServerId === 'auto') {
+    const picked = pickBestServerForRegion(ispInfo || {});
+    return { server: picked, isAutoSelected: true };
+  }
+  return { server: getServerById(selectedServerId), isAutoSelected: false };
 }
 
 export function getDisplayHost() {
@@ -47,7 +89,7 @@ export function getSecurityInfo() {
   };
 }
 
-// Optional lightweight ISP & City auto-detection with safe offline/adblock fallback.
+// Optional lightweight ISP, City, State/Region & Country auto-detection with safe offline fallback.
 export async function detectUserIsp(timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -59,13 +101,20 @@ export async function detectUserIsp(timeoutMs = 4500) {
       signal: controller.signal,
     });
     if (!res.ok) {
-      return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
+      return {
+        ok: false,
+        isp: null,
+        city: null,
+        region: null,
+        country: null,
+        display: 'Unavailable offline',
+      };
     }
     const data = await res.json();
     const rawOrg = typeof data?.org === 'string' ? data.org.trim() : '';
-    // Strip leading ASN code (e.g., "AS55836 Reliance Jio Infocomm" -> "Reliance Jio Infocomm")
     const cleanIsp = rawOrg.replace(/^AS\d+\s+/i, '').trim() || data?.asn || null;
     const city = typeof data?.city === 'string' ? data.city.trim() : null;
+    const region = typeof data?.region === 'string' ? data.region.trim() : null;
     const country =
       typeof data?.country_name === 'string' && data.country_name.trim()
         ? data.country_name.trim()
@@ -73,14 +122,28 @@ export async function detectUserIsp(timeoutMs = 4500) {
         ? data.country.trim()
         : null;
 
-    if (!cleanIsp && !city) {
-      return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
+    if (!cleanIsp && !city && !region) {
+      return {
+        ok: false,
+        isp: null,
+        city: null,
+        region: null,
+        country: null,
+        display: 'Unavailable offline',
+      };
     }
 
-    const display = cleanIsp && city ? `${cleanIsp} · ${city}` : cleanIsp || city;
-    return { ok: true, isp: cleanIsp, city, country, display };
+    const display = cleanIsp && city ? `${cleanIsp} · ${city}` : cleanIsp || city || region;
+    return { ok: true, isp: cleanIsp, city, region, country, display };
   } catch {
-    return { ok: false, isp: null, city: null, country: null, display: 'Unavailable offline' };
+    return {
+      ok: false,
+      isp: null,
+      city: null,
+      region: null,
+      country: null,
+      display: 'Unavailable offline',
+    };
   } finally {
     clearTimeout(timer);
   }

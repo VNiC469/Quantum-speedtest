@@ -25,7 +25,6 @@ import {
   getDisplayHost,
   getDisplayShareUrl,
   getSecurityInfo,
-  getServerById,
 } from '../utils/connectionInfo';
 import { formatMs, formatSpeed } from '../utils/format';
 import { COOL_GRADIENTS } from '../utils/themes';
@@ -127,7 +126,7 @@ export default function QualityBreakdown({
   jitterMs,
   unit = 'Mbps',
   theme = COOL_GRADIENTS[0],
-  selectedServerId = 'auto',
+  activeServerLabel = 'Cloudflare CDN — Global Edge',
   ispInfo = null,
   shareOpen: controlledShareOpen,
   onShareOpenChange,
@@ -157,7 +156,6 @@ export default function QualityBreakdown({
   );
 
   const securityInfo = useMemo(() => getSecurityInfo(), []);
-  const selectedServer = useMemo(() => getServerById(selectedServerId), [selectedServerId]);
 
   const currentHost = getDisplayHost();
   const displayShareUrl = getDisplayShareUrl();
@@ -176,10 +174,10 @@ export default function QualityBreakdown({
         unit,
         items,
         url: displayShareUrl,
-        serverName: selectedServer.label,
+        serverName: activeServerLabel,
         securityLabel: securityInfo.securityShort,
       }),
-    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, displayShareUrl, selectedServer, securityInfo]
+    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, displayShareUrl, activeServerLabel, securityInfo]
   );
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
@@ -213,7 +211,7 @@ export default function QualityBreakdown({
       ro?.disconnect();
       window.removeEventListener('resize', updateSize);
     };
-  }, [shareOpen, items, ispInfo, unit, selectedServerId]);
+  }, [shareOpen, items, ispInfo, unit, activeServerLabel]);
 
   useEffect(() => {
     return () => {
@@ -601,7 +599,7 @@ export default function QualityBreakdown({
                       jitterMs={jitterMs}
                       unit={unit}
                       items={items}
-                      serverLabel={selectedServer.label}
+                      serverLabel={activeServerLabel}
                       ispInfo={ispInfo}
                       isHttps={securityInfo.isHttps}
                       securityShort={securityInfo.securityShort}
@@ -630,7 +628,7 @@ export default function QualityBreakdown({
                     jitterMs={jitterMs}
                     unit={unit}
                     items={items}
-                    serverLabel={selectedServer.label}
+                    serverLabel={activeServerLabel}
                     ispInfo={ispInfo}
                     isHttps={securityInfo.isHttps}
                     securityShort={securityInfo.securityShort}

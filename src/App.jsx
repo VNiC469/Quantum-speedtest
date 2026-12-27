@@ -13,6 +13,7 @@ import {
   Globe,
   Palette,
   RotateCcw,
+  Server,
   ShieldCheck,
   Snowflake,
   Sparkles,
@@ -39,7 +40,11 @@ import {
   runPingTest,
   runUploadTest,
 } from './utils/speedTest';
-import { detectUserIsp } from './utils/connectionInfo';
+import {
+  ISP_SERVERS,
+  detectUserIsp,
+  resolveActiveServer,
+} from './utils/connectionInfo';
 import { formatBytes } from './utils/format';
 import { clearHistoryStorage, loadHistory, saveHistoryEntry } from './utils/storage';
 
@@ -100,9 +105,15 @@ export default function App() {
   // Footer info modal ('about' | 'contact' | 'privacy' | null)
   const [activeModal, setActiveModal] = useState(null);
 
-  // Selected ISP / Data Server profile + auto-detected user ISP/City
+  // Selected ISP / Data Server profile + auto-detected user ISP/City/Region
   const [selectedServerId, setSelectedServerId] = useState('auto');
+  const [serverMenuOpen, setServerMenuOpen] = useState(false);
+  const serverDropdownRef = useRef(null);
   const [ispInfo, setIspInfo] = useState({ status: 'loading', display: 'Detecting ISP…' });
+  const { server: activeServer, isAutoSelected } = resolveActiveServer(
+    selectedServerId,
+    ispInfo
+  );
 
   // Share Info Card modal open state (auto-opens 600ms after each test completes)
   const [shareOpen, setShareOpen] = useState(false);
@@ -154,7 +165,25 @@ export default function App() {
     };
   }, [seasonMenuOpen]);
 
-  // Probe Cloudflare CDN reachability & auto-detect user ISP/City once on load
+  useEffect(() => {
+    if (!serverMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (serverDropdownRef.current && !serverDropdownRef.current.contains(e.target)) {
+        setServerMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setServerMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [serverMenuOpen]);
+
+  // Probe Cloudflare CDN reachability & auto-detect user ISP/City/Region once on load
   useEffect(() => {
     let cancelled = false;
     setCdnStatus({ state: 'checking', latencyMs: null });
@@ -175,6 +204,7 @@ export default function App() {
         display: res.display,
         isp: res.isp,
         city: res.city,
+        region: res.region,
         country: res.country,
       });
     });
@@ -330,6 +360,7 @@ export default function App() {
       const entry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         timestamp: Date.now(),
+        serverLabel: activeServer.label,
         downloadMbps: downloadResult.mbps,
         uploadMbps: uploadResult.mbps,
         pingMs: pingResult.pingMs,
@@ -357,7 +388,7 @@ export default function App() {
         abortRef.current = null;
       }
     }
-  }, [isRunning, stopTest]);
+  }, [isRunning, stopTest, activeServer.label]);
 
   // Cleanup active streams and pending timers on unmount
   useEffect(() => {
@@ -442,8 +473,99 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Controls: Seasonal Effect Picker + Gradient Name Pill + Unit Toggle */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Right Controls: Server Selector + Seasonal Picker + Gradient Pill + Unit Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Full Data Server Selector Dropdown */}
+            <div className="relative" ref={serverDropdownRef}>
+              <button
+                type="button"
+                disabled={isRunning}
+                onClick={() => setServerMenuOpen((prev) => !prev)}
+                aria-haspopup="listbox"
+                aria-expanded={serverMenuOpen}
+                aria-label="Select data server"
+                title={
+                  isAutoSelected
+                    ? `Auto-selected (Best for your region): ${activeServer.label}`
+                    : activeServer.label
+                }
+                className={`inline-flex max-w-[235px] items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-700 hover:text-white ${
+                  isRunning ? 'cursor-not-allowed opacity-60' : ''
+                }`}
+              >
+                <Server className="h-3.5 w-3.5 shrink-0" style={{ color: activeTheme.primary }} />
+                <span className="truncate">{activeServer.short}</span>
+                {isAutoSelected && (
+                  <span className="hidden xl:inline-flex shrink-0 rounded-full border border-cyan-400/35 bg-cyan-500/12 px-1.5 py-[1px] text-[9px] font-semibold text-cyan-300">
+                    Auto
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3 w-3 shrink-0 text-slate-400 transition-transform duration-150 ${
+                    serverMenuOpen ? 'rotate-180 text-white' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {serverMenuOpen && (
+                  <motion.ul
+                    role="listbox"
+                    aria-label="Available data servers"
+                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                    transition={{ duration: 0.14 }}
+                    style={{
+                      borderColor: `${activeTheme.primary}40`,
+                      boxShadow: `0 18px 40px rgba(0,0,0,0.65), 0 0 22px ${activeTheme.glowSecondary}`,
+                    }}
+                    className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-1.5 w-[290px] max-h-[340px] overflow-y-auto rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
+                  >
+                    {ISP_SERVERS.map((srv) => {
+                      const isSelected = srv.id === selectedServerId;
+                      return (
+                        <li key={srv.id} role="option" aria-selected={isSelected}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedServerId(srv.id);
+                              setServerMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[11.5px] transition ${
+                              isSelected
+                                ? 'bg-slate-800/90 font-semibold text-white'
+                                : 'text-slate-300 hover:bg-slate-800/55 hover:text-white'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate">{srv.label}</div>
+                              <div className="text-[10px] font-normal text-slate-500">
+                                {srv.id === 'auto'
+                                  ? `Auto-selected: ${activeServer.label}`
+                                  : srv.id === 'local'
+                                  ? 'Requires local Express /api server'
+                                  : srv.region}
+                              </div>
+                            </div>
+                            {isSelected && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: activeTheme.primary }}
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                    <li className="mt-1 border-t border-slate-800/80 px-2.5 py-1.5 text-[10px] text-slate-500">
+                      Real throughput measured via Cloudflare global CDN edge
+                    </li>
+                  </motion.ul>
+                )}
+              </AnimatePresence>
+            </div>
+
             {/* Compact Seasonal Background Switcher */}
             <div className="relative" ref={seasonDropdownRef}>
               <button
@@ -582,11 +704,15 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <Globe className="h-3.5 w-3.5" style={{ color: activeTheme.primary }} />
                 <span>
-                  Endpoint:{' '}
+                  Server:{' '}
                   <strong className="font-semibold text-slate-200">
-                    {CDN_CONFIG.label}
-                  </strong>{' '}
-                  <span className="text-slate-500">({CDN_CONFIG.sublabel})</span>
+                    {activeServer.label}
+                  </strong>
+                  {isAutoSelected && (
+                    <span className="ml-1.5 inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-[1px] text-[9.5px] font-medium text-cyan-300">
+                      Auto-selected (Best for your region)
+                    </span>
+                  )}
                 </span>
               </div>
               <span className="font-mono text-slate-500">
@@ -704,10 +830,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* ISP / Data Server Selector & Connection Security Status Strip */}
+          {/* Active Server & Connection Security Status Strip */}
           <ServerSecurityStrip
-            selectedServerId={selectedServerId}
-            onSelectServer={setSelectedServerId}
+            activeServer={activeServer}
+            isAutoSelected={isAutoSelected}
             ispInfo={ispInfo}
             theme={activeTheme}
           />
@@ -734,7 +860,7 @@ export default function App() {
                 jitterMs={jitterMs}
                 unit={unit}
                 theme={activeTheme}
-                selectedServerId={selectedServerId}
+                activeServerLabel={activeServer.label}
                 ispInfo={ispInfo}
                 shareOpen={shareOpen}
                 onShareOpenChange={setShareOpen}
