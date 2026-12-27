@@ -480,7 +480,7 @@ export default function App() {
                       borderColor: `${activeTheme.primary}40`,
                       boxShadow: `0 18px 40px rgba(0,0,0,0.65), 0 0 22px ${activeTheme.glowSecondary}`,
                     }}
-                    className="absolute right-0 top-full z-40 mt-1.5 w-40 overflow-hidden rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
+                    className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-1.5 w-40 overflow-hidden rounded-xl border bg-[#0d1322]/95 p-1 backdrop-blur-xl"
                   >
                     {SEASON_MODES.map((opt) => {
                       const OptIcon = SEASON_ICONS[opt.id] || Sparkles;
