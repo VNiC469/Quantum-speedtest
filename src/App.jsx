@@ -26,6 +26,7 @@ import {
   runPingTest,
   runUploadTest,
 } from './utils/speedTest';
+import { detectUserIsp } from './utils/connectionInfo';
 import { formatBytes } from './utils/format';
 import { clearHistoryStorage, loadHistory, saveHistoryEntry } from './utils/storage';
 
@@ -75,10 +76,14 @@ export default function App() {
   // Footer info modal ('about' | 'contact' | 'privacy' | null)
   const [activeModal, setActiveModal] = useState(null);
 
+  // Selected ISP / Data Server profile + auto-detected user ISP/City
+  const [selectedServerId, setSelectedServerId] = useState('auto');
+  const [ispInfo, setIspInfo] = useState({ status: 'loading', display: 'Detecting ISP…' });
+
   const abortRef = useRef(null);
   const isRunning = phase === 'download' || phase === 'ping' || phase === 'upload';
 
-  // Probe Cloudflare CDN reachability once on load
+  // Probe Cloudflare CDN reachability & auto-detect user ISP/City once on load
   useEffect(() => {
     let cancelled = false;
     setCdnStatus({ state: 'checking', latencyMs: null });
@@ -90,6 +95,16 @@ export default function App() {
       } else {
         setCdnStatus({ state: 'offline', latencyMs: null, error: res.error });
       }
+    });
+
+    detectUserIsp().then((res) => {
+      if (cancelled) return;
+      setIspInfo({
+        status: res.ok ? 'ok' : 'unavailable',
+        display: res.display,
+        isp: res.isp,
+        city: res.city,
+      });
     });
 
     return () => {
@@ -518,8 +533,13 @@ export default function App() {
             </div>
           </div>
 
-          {/* Server & Connection Security Status Strip */}
-          <ServerSecurityStrip theme={activeTheme} />
+          {/* ISP / Data Server Selector & Connection Security Status Strip */}
+          <ServerSecurityStrip
+            selectedServerId={selectedServerId}
+            onSelectServer={setSelectedServerId}
+            ispInfo={ispInfo}
+            theme={activeTheme}
+          />
 
           {/* Summary Cards */}
           <MetricCards
@@ -543,6 +563,7 @@ export default function App() {
                 jitterMs={jitterMs}
                 unit={unit}
                 theme={activeTheme}
+                selectedServerId={selectedServerId}
               />
             )}
           </AnimatePresence>

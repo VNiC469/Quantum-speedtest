@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeQualityBreakdown } from '../utils/qualityScore';
-import { getConnectionInfo } from '../utils/connectionInfo';
+import { getSecurityInfo, getServerById } from '../utils/connectionInfo';
 import { formatMs, formatSpeed } from '../utils/format';
 import { COOL_GRADIENTS } from '../utils/themes';
 
@@ -44,7 +44,7 @@ export function buildShareText({
   unit,
   items,
   url,
-  serverName = 'Public CDN (Cloudflare)',
+  serverName = 'Auto (Nearest Edge)',
   securityLabel = 'Secure (HTTPS)',
 }) {
   const divider = '━━━━━━━━━━━━━━━━━━━━';
@@ -63,14 +63,15 @@ export function buildShareText({
 
   lines.push(
     divider,
-    `↓ Download: ${formatSpeed(downloadMbps, unit)} ${unit}`,
-    `↑ Upload: ${formatSpeed(uploadMbps, unit)} ${unit}`,
-    `⏱ Ping: ${formatMs(pingMs)} ms`,
-    `〰 Jitter: ${formatMs(jitterMs)} ms`,
-    `🖥️ Server: ${serverName}`,
-    `🔒 Security: ${securityLabel}`,
+    '📊 SPEEDS',
+    `• Download: ${formatSpeed(downloadMbps, unit)} ${unit}`,
+    `• Upload: ${formatSpeed(uploadMbps, unit)} ${unit}`,
+    `• Ping: ${formatMs(pingMs)} ms`,
+    `• Jitter: ${formatMs(jitterMs)} ms`,
+    `• Server: ${serverName}`,
+    `• Security: ${securityLabel}`,
     divider,
-    'Connection Quality:',
+    'CONNECTION QUALITY',
     factorLines,
     divider
   );
@@ -112,6 +113,7 @@ export default function QualityBreakdown({
   jitterMs,
   unit = 'Mbps',
   theme = COOL_GRADIENTS[0],
+  selectedServerId = 'auto',
 }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
@@ -124,7 +126,8 @@ export default function QualityBreakdown({
     [downloadMbps, uploadMbps, pingMs, jitterMs]
   );
 
-  const connectionInfo = useMemo(() => getConnectionInfo(), []);
+  const securityInfo = useMemo(() => getSecurityInfo(), []);
+  const selectedServer = useMemo(() => getServerById(selectedServerId), [selectedServerId]);
 
   const shareText = useMemo(
     () =>
@@ -136,10 +139,10 @@ export default function QualityBreakdown({
         unit,
         items,
         url: typeof window !== 'undefined' ? window.location.href : '',
-        serverName: connectionInfo.serverName,
-        securityLabel: connectionInfo.securityLabel,
+        serverName: selectedServer.label,
+        securityLabel: securityInfo.securityShort,
       }),
-    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, connectionInfo]
+    [downloadMbps, uploadMbps, pingMs, jitterMs, unit, items, selectedServer, securityInfo]
   );
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
