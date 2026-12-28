@@ -753,7 +753,7 @@ export default function QualityBreakdown({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-5 right-5 z-[60] max-w-[calc(100vw-2.5rem)] inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-[#0B0F19]/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.25)] backdrop-blur-md"
+            className="fixed bottom-20 right-5 z-[60] max-w-[calc(100vw-2.5rem)] inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-[#0B0F19]/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.25)] backdrop-blur-md"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
             <span>{toast}</span>

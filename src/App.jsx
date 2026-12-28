@@ -27,6 +27,7 @@ import QualityBreakdown from './components/QualityBreakdown';
 import HistoryPanel from './components/HistoryPanel';
 import FaqSection from './components/FaqSection';
 import InfoModal from './components/InfoModal';
+import AiAssistantWidget from './components/AiAssistantWidget';
 import SeasonalBackground, {
   SEASON_MODES,
   detectCurrentSeasonEffect,
@@ -1006,6 +1007,19 @@ export default function App() {
       <InfoModal
         activeModal={activeModal}
         onClose={() => setActiveModal(null)}
+        theme={activeTheme}
+      />
+
+      {/* Floating BYOK Gemini Quantum AI Assistant */}
+      <AiAssistantWidget
+        downloadMbps={downloadMbps}
+        uploadMbps={uploadMbps}
+        pingMs={pingMs}
+        jitterMs={jitterMs}
+        unit={unit}
+        activeServerLabel={activeServer.label}
+        serverMode={serverMode}
+        ispInfo={ispInfo}
         theme={activeTheme}
       />
     </div>
