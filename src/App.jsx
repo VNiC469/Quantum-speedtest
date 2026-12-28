@@ -404,6 +404,14 @@ export default function App() {
     };
   }, []);
 
+  const handleChangeServerFromModal = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => {
+      setServerMenuOpen(true);
+      serverDropdownRef.current?.querySelector('button[aria-haspopup="listbox"]')?.focus();
+    }, 180);
+  }, []);
+
   const handleClearHistory = () => {
     setHistory(clearHistoryStorage());
   };
@@ -920,6 +928,8 @@ export default function App() {
                 ispInfo={ispInfo}
                 shareOpen={shareOpen}
                 onShareOpenChange={setShareOpen}
+                onTestAgain={runFullTest}
+                onChangeServer={handleChangeServerFromModal}
               />
             )}
           </AnimatePresence>

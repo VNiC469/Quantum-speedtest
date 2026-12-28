@@ -7,12 +7,13 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  ExternalLink,
   Gamepad2,
   Globe2,
   Instagram,
-  Loader2,
+  Link2,
   MessageCircle,
+  RotateCcw,
+  Server,
   Share2,
   Sparkles,
   Tv,
@@ -130,6 +131,8 @@ export default function QualityBreakdown({
   ispInfo = null,
   shareOpen: controlledShareOpen,
   onShareOpenChange,
+  onTestAgain,
+  onChangeServer,
 }) {
   const [internalShareOpen, setInternalShareOpen] = useState(false);
   const shareOpen =
@@ -140,6 +143,7 @@ export default function QualityBreakdown({
   };
   const [exporting, setExporting] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [toast, setToast] = useState(null);
   const [previewScale, setPreviewScale] = useState(1);
   const [previewHeight, setPreviewHeight] = useState(440);
@@ -148,6 +152,7 @@ export default function QualityBreakdown({
   const previewWrapRef = useRef(null);
   const previewInnerRef = useRef(null);
   const copiedTimerRef = useRef(null);
+  const linkTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
 
   const items = useMemo(
@@ -216,6 +221,7 @@ export default function QualityBreakdown({
   useEffect(() => {
     return () => {
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      if (linkTimerRef.current) clearTimeout(linkTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -244,6 +250,30 @@ export default function QualityBreakdown({
       showToast(customToast);
     }
     return ok;
+  };
+
+  const handleCopyLink = async () => {
+    const linkUrl =
+      typeof window !== 'undefined'
+        ? window.location.href
+        : 'https://quantum-speedtest.vercel.app/';
+    const ok = await copyTextToClipboard(linkUrl);
+    if (ok) {
+      if (linkTimerRef.current) clearTimeout(linkTimerRef.current);
+      setLinkCopied(true);
+      linkTimerRef.current = setTimeout(() => setLinkCopied(false), 2000);
+      showToast('Link copied to clipboard!');
+    }
+  };
+
+  const handleTestAgainClick = () => {
+    setShareOpen(false);
+    onTestAgain?.();
+  };
+
+  const handleChangeServerClick = () => {
+    setShareOpen(false);
+    onChangeServer?.();
   };
 
   const renderCardBlob = async () => {
@@ -638,37 +668,34 @@ export default function QualityBreakdown({
                 </div>
               </div>
 
-              {/* 4 Action Buttons */}
+              {/* 6 Action Buttons (Exact order: Test Again, Change Server, Instagram, X, WhatsApp, Copy Link) */}
               <div className="px-4 sm:px-6 pb-4 mt-3 space-y-2">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {/* 1. Test Again */}
                   <button
                     type="button"
-                    disabled={exporting}
-                    onClick={handleDownloadPng}
+                    onClick={handleTestAgainClick}
                     style={{
                       background: 'linear-gradient(135deg, #22d3ee, #6366f1)',
-                      boxShadow: '0 0 20px rgba(34, 211, 238, 0.3)',
+                      boxShadow: '0 0 18px rgba(34, 211, 238, 0.28)',
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-60"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110"
                   >
-                    {exporting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
-                    <span>Download PNG</span>
+                    <RotateCcw className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <span>Test Again</span>
                   </button>
 
+                  {/* 2. Change Server */}
                   <button
                     type="button"
-                    disabled={exporting}
-                    onClick={handleWhatsAppShare}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400/65 hover:bg-emerald-500/25 disabled:opacity-60"
+                    onClick={handleChangeServerClick}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2.5 text-xs font-semibold text-indigo-200 transition hover:border-indigo-400/60 hover:bg-indigo-500/25"
                   >
-                    <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>WhatsApp</span>
+                    <Server className="h-3.5 w-3.5 text-indigo-300" />
+                    <span>Change Server</span>
                   </button>
 
+                  {/* 3. Instagram */}
                   <button
                     type="button"
                     disabled={exporting}
@@ -679,6 +706,7 @@ export default function QualityBreakdown({
                     <span>Instagram</span>
                   </button>
 
+                  {/* 4. X */}
                   <button
                     type="button"
                     disabled={exporting}
@@ -686,38 +714,72 @@ export default function QualityBreakdown({
                     className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-600/70 bg-slate-800/80 px-3 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-slate-400/80 hover:bg-slate-700/85 disabled:opacity-60"
                   >
                     <XLogo className="h-3.5 w-3.5 text-white" />
-                    <span>X (Twitter)</span>
+                    <span>X</span>
+                  </button>
+
+                  {/* 5. WhatsApp */}
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleWhatsAppShare}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400/65 hover:bg-emerald-500/25 disabled:opacity-60"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>WhatsApp</span>
+                  </button>
+
+                  {/* 6. Copy Link */}
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                      linkCopied
+                        ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
+                        : 'border-cyan-400/35 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/20'
+                    }`}
+                  >
+                    {linkCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-300" />
+                        <span>Link Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-3.5 w-3.5 text-cyan-300" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
-                {/* Secondary helper: Copy text info card */}
-                <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
+                {/* Secondary helpers: Download PNG & Copy text info card */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={handleDownloadPng}
+                    className="inline-flex items-center gap-1.5 font-medium text-cyan-300 transition hover:text-cyan-200 disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download PNG</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleCopy()}
-                    className="inline-flex items-center gap-1.5 font-medium text-cyan-300 transition hover:text-cyan-200"
+                    className="inline-flex items-center gap-1.5 font-medium text-slate-300 transition hover:text-white"
                   >
                     {copiedInline ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span className="text-emerald-300">Copied text info card!</span>
+                        <span className="text-emerald-300">Copied text card!</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        <span>Copy plain-text Info Card</span>
+                        <span>Copy text Info Card</span>
                       </>
                     )}
                   </button>
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-300 transition"
-                  >
-                    <span>Direct text link</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
                 </div>
 
                 {/* Inline toast underneath share buttons */}
